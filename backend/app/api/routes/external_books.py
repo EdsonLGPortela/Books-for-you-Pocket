@@ -5,6 +5,7 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+from app.core.config import get_settings
 from app.schemas.catalog import PaginatedResponse
 from app.schemas.external_books import ExternalBookRead, ExternalBookSearchQuery
 from app.services.external_books.base import (
@@ -21,7 +22,11 @@ router = APIRouter(prefix="/api/v1/external-books", tags=["external-books"])
 def get_book_provider(request: Request) -> BookProvider:
     """Build the configured provider around the lifespan-managed HTTP client."""
     client: httpx.AsyncClient = request.app.state.google_books_client
-    return GoogleBooksProvider(client)
+    api_key = get_settings().google_books_api_key
+    return GoogleBooksProvider(
+        client,
+        api_key=api_key.get_secret_value() if api_key is not None else None,
+    )
 
 
 @router.get("/search", response_model=PaginatedResponse[ExternalBookRead])
