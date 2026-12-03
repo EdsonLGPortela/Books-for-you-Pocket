@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     postgres_password: SecretStr
     postgres_host: str = "localhost"
     postgres_port: int = 5433
+    google_books_api_key: SecretStr | None = None
+
+    @field_validator("google_books_api_key", mode="before")
+    @classmethod
+    def empty_google_books_api_key_is_unset(cls, value: object) -> object:
+        """Treat a blank optional API key as unconfigured."""
+        return None if value == "" else value
 
     @property
     def database_url(self) -> URL:

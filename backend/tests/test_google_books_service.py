@@ -22,12 +22,13 @@ def run_search(
     *,
     start_index: int = 0,
     max_results: int = 20,
+    api_key: str | None = None,
 ):
     """Run one provider request through a transport that never uses the network."""
 
     async def search():
         async with httpx.AsyncClient(transport=handler) as client:
-            provider = GoogleBooksProvider(client)
+            provider = GoogleBooksProvider(client, api_key=api_key)
             return await provider.search(
                 query or ExternalBookSearchQuery(title="Earthsea"),
                 start_index=start_index,
@@ -37,12 +38,17 @@ def run_search(
     return asyncio.run(search())
 
 
-def run_get_by_id(handler: httpx.MockTransport, provider_id: str = "book-1"):
+def run_get_by_id(
+    handler: httpx.MockTransport,
+    provider_id: str = "book-1",
+    *,
+    api_key: str | None = None,
+):
     """Run a volume lookup through a transport that never uses the network."""
 
     async def get_by_id():
         async with httpx.AsyncClient(transport=handler) as client:
-            provider = GoogleBooksProvider(client)
+            provider = GoogleBooksProvider(client, api_key=api_key)
             return await provider.get_by_id(provider_id)
 
     return asyncio.run(get_by_id())
@@ -125,6 +131,23 @@ def test_search_uses_google_qualifiers_and_pagination_parameters(
     assert captured[0]["q"] == expected_qualifier
     assert captured[0]["startIndex"] == "40"
     assert captured[0]["maxResults"] == "20"
+    assert "key" not in captured[0]
+
+
+def test_search_sends_api_key_when_configured() -> None:
+    """A configured key is sent as a request parameter without changing paging."""
+    captured = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.url.params)
+        return httpx.Response(200, json={"totalItems": 0})
+
+    run_search(httpx.MockTransport(handler), api_key="fake-google-books-key")
+
+    assert captured[0]["key"] == "fake-google-books-key"
+    assert captured[0]["q"] == "intitle:Earthsea"
+    assert captured[0]["startIndex"] == "0"
+    assert captured[0]["maxResults"] == "20"
 
 
 def test_search_maps_timeout_and_transport_errors() -> None:
@@ -189,15 +212,42 @@ def test_get_by_id_fetches_and_normalizes_volume() -> None:
     captured = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        captured.append(request.url.path)
+        captured.append((request.url.path, request.url.params))
         return httpx.Response(200, json=valid_volume())
 
     book = run_get_by_id(httpx.MockTransport(handler))
 
-    assert captured == ["/books/v1/volumes/book-1"]
+    assert captured == [("/books/v1/volumes/book-1", httpx.QueryParams())]
     assert book is not None
     assert book.provider_id == "book-1"
     assert book.title == "Earthsea"
+
+
+def test_get_by_id_sends_api_key_when_configured() -> None:
+    """A configured key is sent with the volume lookup request."""
+    captured = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append((request.url.path, request.url.params))
+        return httpx.Response(200, json=valid_volume())
+
+    run_get_by_id(httpx.MockTransport(handler), api_key="fake-google-books-key")
+
+    assert captured[0][0] == "/books/v1/volumes/book-1"
+    assert captured[0][1]["key"] == "fake-google-books-key"
+
+
+def test_get_by_id_omits_api_key_when_not_configured() -> None:
+    """Volume lookup remains valid without an API key."""
+    captured = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.url.params)
+        return httpx.Response(200, json=valid_volume())
+
+    run_get_by_id(httpx.MockTransport(handler))
+
+    assert "key" not in captured[0]
 
 
 def test_get_by_id_returns_none_for_not_found() -> None:

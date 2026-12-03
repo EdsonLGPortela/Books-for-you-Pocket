@@ -4,6 +4,8 @@
 
 `BookProvider` em `backend/app/services/external_books/base.py` é um protocolo assíncrono que declara `search()` e `get_by_id()`, além de erros normalizados. `GoogleBooksProvider` implementa o contrato usando HTTPX e a URL de volumes do Google Books.
 
+A chave opcional `GOOGLE_BOOKS_API_KEY` é carregada de `.env` por `Settings` (`backend/app/core/config.py`) como `SecretStr`. `get_book_provider()` passa seu valor ao provider, que envia o parâmetro `key` nas duas operações quando a chave está configurada. Sem configuração, o parâmetro é omitido. Não registre o valor da chave em logs ou documentação.
+
 ### Pesquisa
 
 `GET /api/v1/external-books/search` aceita exatamente um critério (`title`, `author` ou `isbn`) e parâmetros de página. O adapter converte os critérios em `intitle:`, `inauthor:` ou `isbn:`, envia `startIndex` e `maxResults` e normaliza campos como título, autores, editora, data de publicação, ISBNs, páginas, categorias, idioma e links. Itens sem ID, `volumeInfo` ou título utilizável são ignorados.

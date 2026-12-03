@@ -25,8 +25,9 @@ QUOTA_ERROR_REASONS = {
 class GoogleBooksProvider:
     """Search Google Books and normalize its volume records."""
 
-    def __init__(self, client: httpx.AsyncClient) -> None:
+    def __init__(self, client: httpx.AsyncClient, *, api_key: str | None = None) -> None:
         self._client = client
+        self._api_key = api_key
 
     async def search(
         self,
@@ -45,13 +46,16 @@ class GoogleBooksProvider:
             google_query = f"isbn:{search_value}"
 
         try:
+            params = {
+                "q": google_query,
+                "startIndex": start_index,
+                "maxResults": max_results,
+            }
+            if self._api_key is not None:
+                params["key"] = self._api_key
             response = await self._client.get(
                 GOOGLE_BOOKS_VOLUMES_URL,
-                params={
-                    "q": google_query,
-                    "startIndex": start_index,
-                    "maxResults": max_results,
-                },
+                params=params,
             )
         except httpx.TimeoutException as exc:
             raise BookProviderTimeout from exc
@@ -92,8 +96,10 @@ class GoogleBooksProvider:
     async def get_by_id(self, provider_id: str) -> ExternalBookRead | None:
         """Fetch and normalize one volume, returning None only for HTTP 404."""
         try:
+            params = {"key": self._api_key} if self._api_key is not None else None
             response = await self._client.get(
-                f"{GOOGLE_BOOKS_VOLUMES_URL}/{quote(provider_id, safe='')}"
+                f"{GOOGLE_BOOKS_VOLUMES_URL}/{quote(provider_id, safe='')}",
+                params=params,
             )
         except httpx.TimeoutException as exc:
             raise BookProviderTimeout from exc

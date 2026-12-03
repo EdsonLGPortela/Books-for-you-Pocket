@@ -29,6 +29,7 @@ def test_settings_load_environment_and_defaults(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("POSTGRES_DB", "test_db")
     monkeypatch.setenv("POSTGRES_USER", "test_user")
     monkeypatch.setenv("POSTGRES_PASSWORD", "test-secret")
+    monkeypatch.setenv("GOOGLE_BOOKS_API_KEY", "fake-google-books-key")
     monkeypatch.delenv("POSTGRES_HOST", raising=False)
     monkeypatch.delenv("POSTGRES_PORT", raising=False)
     settings = get_settings()
@@ -38,6 +39,9 @@ def test_settings_load_environment_and_defaults(monkeypatch: pytest.MonkeyPatch)
     assert settings.postgres_host == "localhost"
     assert settings.postgres_port == 5433
     assert str(settings.postgres_password) == "**********"
+    assert settings.google_books_api_key is not None
+    assert settings.google_books_api_key.get_secret_value() == "fake-google-books-key"
+    assert "fake-google-books-key" not in repr(settings)
 
 
 def test_database_url_uses_psycopg_and_hides_password() -> None:
@@ -60,6 +64,19 @@ def test_database_url_uses_psycopg_and_hides_password() -> None:
     )
     assert "top-secret" not in str(url)
     assert "top-secret" not in repr(url)
+
+
+def test_blank_google_books_api_key_is_unset() -> None:
+    """An empty example environment value does not become an empty API key."""
+    settings = Settings(
+        _env_file=None,
+        postgres_db="catalog_db",
+        postgres_user="catalog_user",
+        postgres_password="test-secret",
+        google_books_api_key="",
+    )
+
+    assert settings.google_books_api_key is None
 
 
 def test_engine_has_pre_ping_without_connecting() -> None:

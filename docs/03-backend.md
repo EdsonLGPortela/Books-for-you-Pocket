@@ -13,6 +13,8 @@
 
 O projeto exige Python `>=3.11,<4.0`; dependências estão em `backend/pyproject.toml` e `backend/poetry.lock`. O código usa SQLAlchemy 2.x e schemas/validação Pydantic v2. Configurações usam `pydantic-settings` e arquivo `.env` na raiz, com variáveis PostgreSQL e defaults de host/porta definidos em `app/core/config.py`. Não registrar valores secretos na documentação.
 
+A chave opcional `GOOGLE_BOOKS_API_KEY` também é carregada do `.env` e representada como `SecretStr`. Quando configurada, o provider a envia nas requisições de busca e consulta por ID; sem ela, as requisições seguem sem o parâmetro `key`.
+
 ## Ciclo de vida e persistência
 
 `app/main.py` cria um `httpx.AsyncClient` com timeout de 5 segundos durante o lifespan e o fecha ao encerrar. Esse cliente fica em `app.state.google_books_client`.
