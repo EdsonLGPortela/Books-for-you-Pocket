@@ -1,34 +1,45 @@
 # Roadmap e status
 
-Os status abaixo distinguem funcionalidades presentes de decisões aprovadas e possibilidades. Model, enum, diretório ou protocolo sem fluxo funcional não conta como funcionalidade completa.
+Os status abaixo distinguem funcionalidades presentes, decisões aprovadas ainda pendentes e possibilidades. Model, enum, diretório ou protocolo sem fluxo funcional não conta como funcionalidade completa.
 
 ## Implementado
 
-- **Catálogo de leitura:** listagem filtrada/paginada e detalhe de Work com edições, autores e gêneros.
+### Backend
+
+- **Catálogo:** listagem filtrada/paginada e detalhe de Work com edições, autores e gêneros.
 - **Ofertas e preços:** leitura de ofertas ativas por edição/Work, detalhes de oferta e histórico paginado com filtro temporal.
-- **Google Books:** busca por título, autor ou ISBN via API; normalização de volume e mapeamento de timeout, quota e falhas.
-- **Importação Google Books — fundação:** schemas, consulta de volume por ID, serviço de persistência, idempotência por `(source, external_id)` e regras aprovadas do MVP para metadados, proveniência, ISBN, autores, gêneros e warnings. O serviço recebe a `Session` do chamador e executa `flush()`; o controle transacional é externo ao serviço.
-- **Identificadores externos:** model, enum, constraint e migration para identificadores por Edition; o serviço de importação registra e resolve esses identificadores.
-- **Frontend:** apenas diretórios foram encontrados em `frontend/src`; nenhuma implementação de tela ou fluxo foi identificada.
+- **Pesquisa Google Books:** busca por título, autor ou ISBN; consulta por ID no provider; normalização de volumes e mapeamento de erros.
+- **Importação Google Books:** endpoint `POST /api/v1/catalog/imports/google-books`, schemas e serviço de persistência, identificadores externos e idempotência por `(source, external_id)`. A rota controla a transação e diferencia criação (`201`) de reutilização (`200`), conforme o contrato aprovado.
+- **Identificadores externos:** model, enum, constraint e migration para identificadores por Edition.
 
-## Aprovado e pendente
+### Primeira entrega do frontend
 
-- **Endpoint de importação Google Books MVP — aprovado e pendente:** implementar `POST /api/v1/catalog/imports/google-books`, com request discriminado por `work_target.kind` (`existing` com `work_id` ou `new` com `work_type`), integração do serviço existente, mapeamento dos erros e status HTTP aprovados (200, 201, 404, 409, 422, 500, 502, 503 e 504) e testes HTTP. A fundação dos schemas e da persistência já está implementada; detalhes em [Decisões técnicas](05-technical-decisions.md) e [Regras de negócio](06-business-rules.md).
-- **Pesquisa inteligente por IA:** busca em linguagem natural para localizar obras relevantes e ofertas reais da plataforma. A IA não deverá inventar dados comerciais; a camada será substituível sem mudar regras centrais. Visão aprovada e futura, sem implementação ou fornecedor/modelo escolhido.
-- **Flexibilidade de metadados:** arquitetura deve permitir evolução além da política conservadora do MVP, incluindo atualização seletiva, proveniência por campo e sincronização.
+- **Listagem de catálogo:** a página inicial renderiza `CatalogListing`, com busca por título, filtro por tipo e paginação.
+- **Estados de interface:** carregamento, erro com tentativa novamente e lista vazia.
+- **Cards de obra:** exibem tipo e dados básicos disponíveis (título, subtítulo e idioma original); capa ainda é placeholder.
+- **Stack:** Next.js 16.4.6, React 19.3.0, TypeScript e CSS Modules; comunicação com a API via `NEXT_PUBLIC_API_BASE_URL`.
 
-## Ideia futura / não aprovada como entrega
+Essa entrega é somente a interface inicial de listagem, não a plataforma completa de descoberta e comparação de ofertas.
 
-- **Open Library:** aparece nos enums, sem provider funcional ou decisão aprovada para implementação.
-- Outras funcionalidades de escrita, gestão administrativa de catálogo e processos de ingestão não têm especificação aprovada identificada aqui. A API atual não as oferece; não são anunciadas como roadmap comprometido.
+## Aprovado para futuro, ainda não implementado
 
-## Pendências de confirmação
+- **Pesquisa inteligente em linguagem natural com IA:** visão aprovada para ajudar a encontrar obras e ofertas reais já presentes na plataforma. A IA não deverá inventar obras, preços ou disponibilidade. A integração ainda não existe e nenhum fornecedor/modelo foi escolhido.
+- **Flexibilidade de metadados:** diretriz arquitetural aprovada para permitir evoluir além da política conservadora do MVP. As possibilidades incluem atualização seletiva, proveniência por campo e sincronização. Não são funcionalidades já implementadas nem entregas com prazo ou compromisso de implementação definido.
 
-- Estado efetivo do banco implantado: não consultado. O head esperado pelas migrations no repositório é `b71e942efc61`.
-- Telas, navegação e tecnologia efetiva do frontend: não confirmadas; há apenas diretórios vazios observados pela auditoria.
-- Modelo/provedor de IA e desenho detalhado da integração: não definidos.
-- Recovery automático de `IntegrityError`, reconciliação avançada de concorrência em PostgreSQL e validação de migrations no CI podem ser avaliados como melhorias futuras; não estão implementados no MVP.
+## Ideias futuras ou sem decisão aprovada como entrega
+
+- **Open Library:** aparece nos enums, sem provider ou integração funcional e sem decisão aprovada para implementação.
+- **Ingestão automática de ofertas, integrações com lojas e atualização automatizada de preços:** não identificadas no código nem aprovadas como entregas comprometidas.
+- **Telas de detalhes, ofertas, comparação de preços e recomendações:** não identificadas como implementadas; não há decisão aprovada aqui que as transforme em entregas comprometidas.
+- **Gestão administrativa de catálogo, recovery automático de `IntegrityError` e reconciliação avançada de concorrência:** possibilidades de evolução, não capacidades atuais.
+
+## Limitações e pontos não confirmados
+
+- O frontend atual limita-se à listagem; os cards não exibem capas reais e não há outras telas funcionais de catálogo/ofertas observadas.
+- O estado efetivo do banco implantado não foi consultado. O head esperado pelas migrations no repositório é `b71e942efc61`.
+- O CI executa apenas Ruff e Pytest do backend; não executa testes de frontend, não sobe PostgreSQL e não valida migrations em banco PostgreSQL.
+- O health check verifica somente se o processo da API está ativo; não valida banco ou Google Books.
 
 ## Referências
 
-O código de rotas, services, models e migrations documenta o estado atual. O README registra o objetivo e tecnologias planejadas. As decisões fornecidas para esta documentação são a fonte do status aprovado da importação e da visão futura de IA.
+O código de rotas, services, models, migrations e componentes documenta o estado implementado. Decisões aprovadas para a importação e a visão futura de IA constam em [Decisões técnicas](05-technical-decisions.md); o objetivo do produto está na [visão do projeto](01-project-overview.md).

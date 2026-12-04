@@ -8,13 +8,15 @@ O contexto é o mercado brasileiro de leitura e comércio, com preços e ofertas
 
 ## Estado atual
 
-O backend implementa consultas de catálogo, leitura de ofertas e histórico de preços e busca no Google Books. A busca externa também é uma operação de consulta e não persiste resultados no catálogo. Há ainda um modelo para associar identificadores externos a edições. A importação Google Books, a interface frontend e a pesquisa inteligente por IA não estão implementadas.
+O backend implementa consultas de catálogo, ofertas e histórico de preços, busca Google Books e importação de volumes Google Books para o catálogo por `POST /api/v1/catalog/imports/google-books`. A importação usa schemas e serviço de persistência, identificadores externos, idempotência e transação controlada pela rota.
 
-O README descreve a plataforma como produto de descoberta e recomendação e lista tecnologias frontend como planejadas. A auditoria encontrou apenas diretórios em `frontend/src`, sem arquivos de implementação. A visão de pesquisa inteligente é aprovada como futura, não como capacidade existente.
+O frontend já tem uma primeira página funcional de listagem de obras: busca por título, filtro por tipo, paginação e estados de carregamento, erro, nova tentativa e lista vazia. Os cards apresentam dados básicos da obra e usam placeholder de capa. Essa primeira entrega não equivale à plataforma completa de descoberta ou comparação de ofertas.
+
+Não há integração funcional com Open Library, ingestão automática de ofertas, integração com lojas ou atualização automatizada de preços. A pesquisa inteligente em linguagem natural com IA é uma visão futura aprovada, ainda sem implementação nem fornecedor/modelo escolhido; deverá trabalhar com obras e ofertas reais da plataforma, sem inventar preços ou disponibilidade.
 
 ## Stack
 
-Backend: Python 3.11+, FastAPI, SQLAlchemy 2.0, Pydantic/Pydantic Settings, PostgreSQL, Psycopg 3, Alembic e HTTPX. Poetry gerencia dependências; Pytest e Ruff são dependências de desenvolvimento. O README cita Next.js, React, TypeScript e CSS Modules como tecnologias planejadas para o frontend.
+Backend: Python 3.11+, FastAPI, SQLAlchemy 2.0, Pydantic/Pydantic Settings, PostgreSQL, Psycopg 3, Alembic e HTTPX. Poetry gerencia dependências; Pytest e Ruff são dependências de desenvolvimento. Frontend: Next.js 16.4.6, React 19.3.0, TypeScript e CSS Modules.
 
 ## Referências
 
