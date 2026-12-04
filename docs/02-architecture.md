@@ -18,7 +18,19 @@ O backend é uma aplicação FastAPI organizada em rotas HTTP, schemas Pydantic,
 3. `GET /api/v1/external-books/search` valida um critério entre título, autor e ISBN.
 4. O provider chama a API Google Books, normaliza os volumes e classifica falhas; a rota traduz erros de provider em status HTTP.
 
-`GoogleBooksProvider.get_by_id()` é operação interna do provider. Não é endpoint público e não significa que exista busca pública por ID. A importação e persistência de volumes ainda não estão implementadas.
+### Importação Google Books
+
+1. `POST /api/v1/catalog/imports/google-books` valida o `provider_id`, o destino (`work_target`) e os campos opcionais para criação da edição.
+2. A rota consulta o volume no Google Books por ID antes de iniciar a transação. `get_by_id()` é operação do provider usada nesse fluxo, não um endpoint público independente.
+3. Dentro de `session.begin()`, a rota procura uma edição já associada ao ID externo e verifica se o destino é compatível.
+4. `services.google_books_import` aplica as regras de persistência/idempotência e executa `flush()` na sessão da rota. A rota controla a transação e o rollback em falhas.
+5. A resposta é `201` quando uma Work ou Edition é criada e `200` quando a Edition existente é reutilizada. Erros de provider, destino, validação e persistência são mapeados para os status previstos no contrato.
+
+### Frontend existente
+
+O Next.js renderiza `CatalogListing` na página inicial. A estrutura da primeira entrega é `app/page.tsx` → `features/catalog/components/CatalogListing` → hook `useCatalogWorks` → serviço `services/api/catalog` → cliente HTTP comum configurado por `NEXT_PUBLIC_API_BASE_URL`. `CatalogListing` oferece busca por título, filtro por tipo, paginação e estados de carregamento, erro com tentativa novamente e lista vazia. `WorkCard` mostra tipo, título, subtítulo e idioma original quando disponíveis; a capa é um placeholder.
+
+Essa interface implementa somente a listagem de catálogo. Não foram identificadas telas de detalhes, ofertas, comparação de preços ou recomendações.
 
 ## Domínio e relações
 
@@ -37,5 +49,8 @@ A política conservadora de preenchimento de metadados descrita para a importaç
 - `backend/app/services/`
 - `backend/app/schemas/`
 - `backend/app/models/`
+- `frontend/src/app/`
+- `frontend/src/features/catalog/`
+- `frontend/src/services/api/`
 - [Integrações](07-integrations.md)
 - [Decisões técnicas](05-technical-decisions.md)

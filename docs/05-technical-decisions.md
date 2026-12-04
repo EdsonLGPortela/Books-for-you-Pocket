@@ -4,23 +4,24 @@ Este documento separa implementação observada de decisões aprovadas para trab
 
 ## Implementadas no código
 
-- **Implementada:** API FastAPI com consultas de catálogo/ofertas, health check e busca Google Books. A rota pública de importação ainda está pendente.
+- **Implementada:** API FastAPI com consultas de catálogo/ofertas, health check, busca Google Books e endpoint público de importação Google Books.
 - **Implementada:** protocolo `BookProvider` e provider Google Books, incluindo `search()` e operação interna `get_by_id()`.
-- **Implementada:** models, enum `ExternalIdentifierSource` distinto de `MetadataSource`, constraint única por fonte/ID e migration da tabela de identificadores. A existência do schema não implementa o fluxo de importação.
-- **Implementada:** schemas da importação e fundação do serviço de persistência Google Books, incluindo resolução por identificador externo, idempotência por `(source, external_id)`, regras de metadados e proveniência, ISBN, autores, gêneros e warnings. O serviço recebe uma `Session` do chamador e executa `flush()`; não abre, confirma, reverte nem fecha a sessão.
+- **Implementada:** models, enum `ExternalIdentifierSource` distinto de `MetadataSource`, constraint única por fonte/ID e migration da tabela de identificadores. Esses elementos dão suporte à persistência dos identificadores externos utilizados pelo fluxo de importação.
+- **Implementada:** schemas e serviço de persistência Google Books, incluindo resolução por identificador externo, idempotência por `(source, external_id)`, regras de metadados e proveniência, ISBN, autores, gêneros e warnings. O serviço recebe uma `Session` do chamador e executa `flush()`; não abre, confirma, reverte nem fecha a sessão.
+- **Implementada:** rota `POST /api/v1/catalog/imports/google-books`. Ela consulta o provider antes da transação e controla a transação de persistência; retorna `201` ao criar Work ou Edition e `200` ao reutilizar Edition existente. Os erros de provider, destino, validação e persistência são mapeados para os status HTTP do contrato abaixo.
 
-## Aprovadas para o MVP — contrato HTTP pendente
+## Contrato implementado para o MVP
 
 ### Endpoint e contrato conceitual
 
-`POST /api/v1/catalog/imports/google-books` deverá aceitar:
+`POST /api/v1/catalog/imports/google-books` aceita:
 
 - `provider_id` do volume Google Books;
 - `work_target`, discriminado como destino existente com `work_id` UUID ou nova Work com `work_type`;
 - `edition_format`;
 - `language_fallback`.
 
-Metadados serão obtidos do provider, não enviados livremente pelo cliente. `work_target` será obrigatório se a edição não for encontrada. `edition_format` será obrigatório quando uma nova Edition precisar ser criada. `language_fallback` será obrigatório quando o provider não informar idioma e houver criação de Edition.
+Metadados serão obtidos do provider, não enviados livremente pelo cliente. `work_target` é obrigatório se a edição não for encontrada. `edition_format` é obrigatório quando uma nova Edition precisar ser criada. `language_fallback` é obrigatório quando o provider não informar idioma e houver criação de Edition.
 
 No contrato aprovado, `work_target` é uma união discriminada pelo campo `kind`: a variante `existing` contém `work_id`, e a variante `new` contém `work_type`.
 
@@ -60,14 +61,14 @@ A resposta contém `work_id`, `edition_id`, `work_created`, `edition_created` e 
 | 502 | Falha de transporte ou resposta inválida do provider. |
 | 503 | Quota do provider. |
 | 504 | Timeout do provider. |
-| 500 | Falha inesperada de persistência após rollback integral; detalhes técnicos somente nos logs. |
+| 500 | Falha inesperada de persistência após rollback integral; a resposta ao cliente não expõe detalhes técnicos. |
 
-O contrato do endpoint está aprovado, mas a rota HTTP pública e seus testes ainda não foram implementados. A fundação de schemas e persistência descrita acima já está implementada.
+O endpoint e seus testes HTTP estão implementados. A rota executa a transação com `session.begin()`; o serviço de persistência continua sem abrir, confirmar, reverter ou fechar a sessão.
 
 ### Regras de importação aprovadas
 
 - Buscar volume no Google Books antes de iniciar transação de persistência.
-- A camada chamadora controla a transação: o serviço recebe a `Session` aberta pelo chamador e executa `flush()`, sem abrir, confirmar, reverter ou fechar a sessão. A integração futura do endpoint deverá definir o limite da transação e garantir rollback em falha.
+- A camada chamadora controla a transação: o serviço recebe a `Session` aberta pelo chamador e executa `flush()`, sem abrir, confirmar, reverter ou fechar a sessão. A rota implementada delimita a transação com `session.begin()` e garante rollback em falha de persistência.
 - Usar `(source, external_id)` em `edition_external_identifiers` como chave natural de idempotência. Reimportações reutilizam a Edition; não criar tabela ou mecanismo adicional de idempotência no MVP.
 - Conflitos de ISBN existentes seguem a regra de ignorar o ISBN conflitante com warning, sem impedir persistência de outro ISBN válido não conflitante.
 - Não sobrescrever campos já preenchidos; completar campos vazios. `metadata_source=manual` protege campos da Edition contra alterações automáticas, mas não bloqueia registrar identificadores externos.
@@ -85,11 +86,20 @@ O contrato do endpoint está aprovado, mas a rota HTTP pública e seus testes ai
 - Se Edition não existir, `work_target` é obrigatório. Não duplicar Work ou Edition para o mesmo identificador externo.
 - Warnings aprovados: `isbn_invalid`, `isbn_already_assigned`, `publication_date_incomplete`, `publication_date_invalid`, `author_ambiguous`, `genre_ambiguous` e `genre_slug_collision`. Não gerar warning apenas porque campo opcional está ausente.
 
-## Provisórias para o MVP
+## Política implementada no MVP
 
-- A política de preencher apenas campos vazios e proteger metadados manuais é conservadora e limitada ao MVP. Não define uma limitação definitiva da arquitetura.
+- Não sobrescrever campos já preenchidos; completar somente campos vazios.
+- Campos da Edition com `metadata_source=manual` são protegidos contra alterações automáticas.
+- Registrar identificadores externos mesmo quando os metadados manuais da Edition são preservados.
+
+## Outras políticas específicas do MVP
+
 - A política aditiva das associações de autores e gêneros também é específica do MVP: adicionar associações ausentes, preservar todas as existentes e não associar correspondências ambíguas. Isso não limita a evolução futura da arquitetura.
-- A arquitetura deverá permitir evolução para atualização seletiva e provenance por campo, sem tornar a política MVP uma limitação permanente.
+
+## Diretrizes arquiteturais aprovadas para evolução futura
+
+- A arquitetura deve permitir evoluir além da política conservadora de metadados do MVP.
+- Possibilidades aprovadas incluem atualização seletiva de metadados, proveniência por campo e sincronização. São diretrizes para evolução, não funcionalidades implementadas nem compromisso de implementação imediata.
 
 ## Aprovadas para futuro
 
