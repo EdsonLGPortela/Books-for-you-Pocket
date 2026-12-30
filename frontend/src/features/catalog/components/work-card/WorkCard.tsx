@@ -1,4 +1,5 @@
 import type { WorkListItemRead } from "@/types/api";
+import Link from "next/link";
 import styles from "./WorkCard.module.css";
 
 interface WorkCardProps {
@@ -13,7 +14,11 @@ const workTypeLabels: Record<WorkListItemRead["work_type"], string> = {
 
 export function WorkCard({ work }: WorkCardProps) {
   return (
-    <article className={styles.card}>
+    <Link
+      className={styles.card}
+      href={`/works/${encodeURIComponent(work.id)}`}
+      aria-label={`Ver detalhes de ${work.title}`}
+    >
       <div className={styles.coverPlaceholder} aria-hidden="true">
         <span className={styles.placeholderMark} />
       </div>
@@ -27,6 +32,6 @@ export function WorkCard({ work }: WorkCardProps) {
           </p>
         )}
       </div>
-    </article>
+    </Link>
   );
 }
